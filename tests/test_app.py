@@ -109,6 +109,22 @@ def test_alerta_de_reposicao_resume_e_lista(banco):
     assert list(alerta.dataframe[0].value["PRODUTO"]) == ["NEGATIVO"]
 
 
+def test_grafico_mostra_disponiveis_e_avisa_sobre_zerados(banco):
+    at = entrar("admin", "admin")
+    assert len(at.get("plotly_chart")) == 1
+    assert any(c.value.startswith("1 produto(s) sem estoque") for c in at.caption)
+
+
+def test_painel_com_estoque_vazio_ou_todo_zerado(banco):
+    banco.query(Estoque).update({"quantidade": 0})
+    banco.commit()
+    assert not entrar("admin", "admin").get("plotly_chart")
+    banco.query(Estoque).delete()
+    banco.commit()
+    at = entrar("admin", "admin")
+    assert any("Nenhum produto cadastrado" in i.value for i in at.info)
+
+
 def test_visitante_nao_ve_custo_lucro_nem_acoes(banco):
     at = entrar("visitante", "visitante")
     colunas = {c for tabela in at.dataframe for c in tabela.value.columns}

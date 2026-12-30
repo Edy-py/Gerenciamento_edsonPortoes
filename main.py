@@ -106,6 +106,15 @@ if login():
                 border: 1px solid #B8860B;
             }}
 
+            /* 5. Indicadores: nome completo do produto, sem cortar com "..." */
+            div[data-testid="stMetricValue"], div[data-testid="stMetricValue"] * {{
+                font-size: 1.35rem;
+                line-height: 1.3;
+                white-space: normal !important;
+                overflow: visible !important;
+                overflow-wrap: anywhere;
+            }}
+
             /* Títulos das seções em Azul para combinar com o logo Rossi */
             h1, h2, h3 {{
                 color: var(--azul-edson) !important;
