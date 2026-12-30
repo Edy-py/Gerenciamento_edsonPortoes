@@ -2,8 +2,9 @@
 import streamlit as st
 import pandas as pd
 from database import get_session, Estoque, Vendas
-from utils import format_currency, parse_currency
-import datetime
+from config import hoje_na_loja
+from servicos import ErroNegocio, estornar_venda, registrar_venda
+from utils import avisar, format_currency, parse_currency
 
 def render_vendas(readonly=False):
     st.markdown('<h1 style="text-align: center;">Gerenciamento de Vendas</h1>', unsafe_allow_html=True)
@@ -36,7 +37,7 @@ def render_vendas(readonly=False):
                         p_sugerido = parse_currency(obj_p.preco_venda_un)
                         preco_v_final = st.number_input("Preço Unitário (R$)", value=p_sugerido, format="%.2f")
 
-                    if st.button("➕ Adicionar ao Carrinho", use_container_width=True, type="primary"):
+                    if st.button("➕ Adicionar ao Carrinho", width="stretch", type="primary"):
                         st.session_state.carrinho.append({
                             "produto": prod_sel,
                             "qtd": qtd,
@@ -51,7 +52,7 @@ def render_vendas(readonly=False):
         st.info("💡 **Modo de Visualização**: Apenas administradores podem realizar novas vendas.")
 
     # --- EXIBIÇÃO DO CARRINHO ---
-    if st.session_state.carrinho:
+    if st.session_state.carrinho and not readonly:
         st.subheader("Itens da Venda Atual")
         df_cart = pd.DataFrame(st.session_state.carrinho)
         
@@ -66,30 +67,17 @@ def render_vendas(readonly=False):
 
         c1, c2 = st.columns(2)
         with c1:
-            if st.button("✅ Finalizar Venda", use_container_width=True, type="primary"):
-                for item in st.session_state.carrinho:
-                    lucro_item = item['subtotal'] - (item['custo_un'] * item['qtd'])
-                    
-                    nova_venda = Vendas(
-                        nome_prod=item['produto'],
-                        qtd_vendida=item['qtd'],
-                        preco_venda_total=format_currency(item['subtotal']),
-                        data=datetime.datetime.now().strftime("%d/%m/%Y"),
-                        lucro=lucro_item
-                    )
-                    session.add(nova_venda)
-                    
-                    # Baixa no Supabase
-                    prod_est = session.query(Estoque).filter_by(nome_produto=item['produto']).first()
-                    if prod_est:
-                        prod_est.quantidade -= item['qtd']
-                
-                session.commit()
-                st.session_state.carrinho = []
-                st.success("🎉 Venda registrada no Supabase com sucesso!")
-                st.rerun()
+            if st.button("✅ Finalizar Venda", width="stretch", type="primary"):
+                try:
+                    registrar_venda(session, st.session_state.carrinho)
+                except ErroNegocio as e:
+                    st.error(str(e))
+                else:
+                    st.session_state.carrinho = []
+                    avisar("🎉 Venda registrada com sucesso!")
+                    st.rerun()
         with c2:
-            if st.button("🗑️ Limpar Carrinho", use_container_width=True):
+            if st.button("🗑️ Limpar Carrinho", width="stretch"):
                 st.session_state.carrinho = []
                 st.rerun()
 
@@ -109,21 +97,22 @@ def render_vendas(readonly=False):
         
         if len(data_range) == 2:
             start, end = data_range
-            df_vendas['Data_DT'] = pd.to_datetime(df_vendas['Data'], format='%d/%m/%Y').dt.date
+            df_vendas['Data_DT'] = pd.to_datetime(df_vendas['Data'], format='%d/%m/%Y', errors='coerce').dt.date
+            df_vendas = df_vendas.dropna(subset=['Data_DT'])
             df_vendas = df_vendas[(df_vendas['Data_DT'] >= start) & (df_vendas['Data_DT'] <= end)]
             df_vendas = df_vendas.drop(columns=['Data_DT'])
 
-        if not readonly:
-            st.dataframe(df_vendas, use_container_width=True, hide_index=True)
-        else:
-            st.dataframe(df_vendas[['ID', 'Produto', 'Qtd', 'Valor Total', 'Data']], use_container_width=True, hide_index=True)
+        # O lucro sai do DataFrame para também não ir no CSV do visitante
+        if readonly:
+            df_vendas = df_vendas.drop(columns=['Lucro'])
+        st.dataframe(df_vendas, width="stretch", hide_index=True)
 
         # Botão de Exportação de Vendas
         csv_vendas = df_vendas.to_csv(index=False).encode('utf-8')
         st.download_button(
             label="Baixar Histórico de Vendas (CSV)",
             data=csv_vendas,
-            file_name=f'vendas_edson_portoes_{datetime.date.today()}.csv',
+            file_name=f'vendas_edson_portoes_{hoje_na_loja()}.csv',
             mime='text/csv',
         )
 
@@ -132,19 +121,17 @@ def render_vendas(readonly=False):
             with st.expander("CORRIGIR VENDA (ESTORNO)", expanded=False):
                 id_estorno = st.number_input("Informe o ID da venda para cancelar:", min_value=1, step=1)
                 if st.button("Confirmar Estorno / Devolução", type="secondary"):
-                    venda_remover = session.query(Vendas).filter_by(id=id_estorno).first()
-                    if venda_remover:
-                        # Devolve ao estoque no Postgres
-                        prod_est = session.query(Estoque).filter_by(nome_produto=venda_remover.nome_prod).first()
-                        if prod_est:
-                            prod_est.quantidade += venda_remover.qtd_vendida
-                        
-                        session.delete(venda_remover)
-                        session.commit()
-                        st.success(f"Venda ID {id_estorno} cancelada e itens devolvidos ao estoque!")
-                        st.rerun()
+                    try:
+                        devolvido = estornar_venda(session, id_estorno)
+                    except ErroNegocio as e:
+                        st.error(str(e))
                     else:
-                        st.error("ID da venda não encontrado no banco de dados.")
+                        if devolvido:
+                            avisar(f"✅ Venda ID {id_estorno} cancelada e itens devolvidos ao estoque!")
+                        else:
+                            avisar(f"⚠️ Venda ID {id_estorno} cancelada, mas o produto não existe mais "
+                                   "com esse nome. Ajuste o estoque manualmente.")
+                        st.rerun()
     else:
         st.info("Nenhuma venda registrada no sistema até o momento.")
 

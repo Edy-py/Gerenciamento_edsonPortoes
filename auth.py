@@ -1,26 +1,42 @@
 # -*- coding: utf-8 -*-
-import streamlit as st
 import bcrypt
+import streamlit as st
 
-# Dicionário com usuários e senhas em texto simples
-USERS = {
-    "edy": {
-        "role": "admin",
-        "pass": b'$2b$12$hsQRLQAtFull/VV.jDHk0.dB5A4rtNZTcl9.dnes1MjOAPppa7OZu'
-        },
-    "edson": {
-        "role": "admin",
-        "pass": b'$2b$12$WwHi3TSbTGuYhgqDz0B4FuC4c0f8s5vhfmLJm6.YH7oKj1UEHTo92'
-        },
-    "giogrete": {
-        "role": "admin",
-        "pass": b'$2b$12$hZMVztYKGqqAczm9.lo2puWFshUsuIBMfoaT2QUFKnMclGafBfmFa'
-        },
-    "visitante": {
-        "role": "viewer",
-        "pass": b'$2b$12$TgJCJpwgJeFKhf9VU7uWL.98RalnnYSr0X3YXgT6nd/fU2r.dw2PC'
-        }
-}
+from config import em_desenvolvimento, ler_segredo
+
+
+@st.cache_resource
+def _usuarios_dev():
+    """Contas de teste. Só existem com APP_ENV=dev, que também força o banco SQLite."""
+    def gerar(senha):
+        return bcrypt.hashpw(senha.encode('utf-8'), bcrypt.gensalt(4)).decode()
+
+    return {
+        "admin": {"role": "admin", "senha_hash": gerar("admin")},
+        "visitante": {"role": "viewer", "senha_hash": gerar("visitante")},
+    }
+
+
+def carregar_usuarios():
+    """Usuários vêm da seção [usuarios] dos Secrets, nunca do código."""
+    if em_desenvolvimento():
+        return _usuarios_dev()
+    return ler_segredo("usuarios") or {}
+
+
+def autenticar(usuario, senha, usuarios):
+    """Devolve o cargo do usuário, ou None se as credenciais forem inválidas."""
+    if usuario not in usuarios:
+        return None
+    dados = usuarios[usuario]
+    try:
+        valido = bcrypt.checkpw(senha.encode('utf-8'), dados["senha_hash"].encode('utf-8'))
+    except (KeyError, ValueError):  # hash ausente/malformado ou senha acima de 72 bytes
+        return None
+    if not valido:
+        return None
+    return "admin" if dados.get("role") == "admin" else "viewer"
+
 
 def login():
     if "auth" not in st.session_state:
@@ -31,27 +47,29 @@ def login():
         col1, col2, col3 = st.columns([1, 2, 1])
         with col2:
             st.markdown("### 🔐 Acesso Seguro - Edson Portões")
+            usuarios = carregar_usuarios()
+            if not usuarios:
+                st.error("Nenhum usuário configurado. Defina [usuarios] nos Secrets.")
+                return False
+
             u = st.text_input("Usuário").lower().strip()
             p = st.text_input("Senha", type="password")
-            
-            if st.button("Entrar", use_container_width=True, type="primary"):
-                if u in USERS:
-                    # Verifica se a senha digitada (p) corresponde ao hash salvo
-                    if bcrypt.checkpw(p.encode('utf-8'), USERS[u]["pass"]):
-                        st.session_state.auth = True
-                        st.session_state.role = USERS[u]["role"]
-                        st.rerun()
-                    else:
-                        st.error("Senha incorreta.")
+
+            if st.button("Entrar", width="stretch", type="primary"):
+                role = autenticar(u, p, usuarios)
+                if role:
+                    st.session_state.auth = True
+                    st.session_state.role = role
+                    st.rerun()
                 else:
-                    st.error("Usuário não encontrado.")
+                    st.error("Usuário ou senha incorretos.")
         return False
     return True
+
 
 def logout():
     st.sidebar.markdown("---")
     st.sidebar.write(f"Sessão: **{st.session_state.role.upper()}**")
-    if st.sidebar.button("🚪 Sair", use_container_width=True):
-        for key in st.session_state.keys():
-            del st.session_state[key]
+    if st.sidebar.button("🚪 Sair", width="stretch"):
+        st.session_state.clear()
         st.rerun()

@@ -2,7 +2,7 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from datetime import datetime
+from config import hoje_na_loja
 from database import get_session, Estoque, Vendas
 from utils import format_currency
 
@@ -24,7 +24,7 @@ def render_dashboard(readonly=False):
         df_v = pd.DataFrame([(v.nome_prod, v.qtd_vendida, v.lucro, v.data) for v in vendas], 
                              columns=['Produto', 'Qtd', 'Lucro', 'Data'])
         
-        df_v['Data'] = pd.to_datetime(df_v['Data'])
+        df_v['Data'] = pd.to_datetime(df_v['Data'], format='%d/%m/%Y', errors='coerce')
         
         col2.metric("Produto Mais Vendido", df_v.groupby('Produto')['Qtd'].sum().idxmax())
 
@@ -33,7 +33,7 @@ def render_dashboard(readonly=False):
             col3.metric("Lucro Acumulado", format_currency(df_v['Lucro'].sum()))
         
         # produto mais vendido do mes
-        hoje = datetime.now()
+        hoje = hoje_na_loja()
         mes_atual = hoje.month
         ano_atual = hoje.year
         
@@ -61,8 +61,7 @@ def render_dashboard(readonly=False):
                      color_discrete_map={'Ok':'green', 'Alerta':'orange', 'Crítico':'red'},
                      text_auto=True)
         
-        # O segredo é colocar o gráfico DENTRO do 'if estoque'
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
     else:
         st.info("Nenhum produto cadastrado no estoque para exibir o gráfico.")
         

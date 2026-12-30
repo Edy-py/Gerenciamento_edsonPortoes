@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
 import streamlit as st
 import base64
-from auth import login, logout  # Importando o novo módulo de segurança
+from auth import login, logout
+from config import em_desenvolvimento
 from visualizacao import render_dashboard
 from estoque import render_estoque
 from vendas import render_vendas
+from utils import mostrar_avisos
 
 # --- FUNÇÃO PARA CARREGAR A IMAGEM LOCAL ---
 def get_base64_of_bin_file(bin_file):
@@ -19,11 +21,15 @@ st.set_page_config(
     layout="wide"
 )
 
+if em_desenvolvimento():
+    st.info("🧪 AMBIENTE DE DESENVOLVIMENTO: dados fictícios, banco local.")
+
 # --- SISTEMA DE LOGIN ---
 # O código só executa se o login for bem-sucedido
 if login():
     # Adiciona botão de sair na barra lateral
     logout()
+    mostrar_avisos()
     
     # Se o usuário logado não for admin, ocultamos botões de salvamento/exclusão via CSS
     if st.session_state.role != "admin":

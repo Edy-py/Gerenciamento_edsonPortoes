@@ -2,7 +2,8 @@
 import streamlit as st
 import pandas as pd
 from database import get_session, Estoque
-from utils import clean_text, format_currency, parse_currency
+from servicos import ErroNegocio, atualizar_produto, cadastrar_produto
+from utils import avisar, clean_text, format_currency, parse_currency
 
 def render_estoque(readonly=False):
     st.markdown('<h1 style="text-align: center;">Gestão de Estoque - Edson Portões</h1>', unsafe_allow_html=True)
@@ -28,24 +29,16 @@ def render_estoque(readonly=False):
             st.markdown("<br>", unsafe_allow_html=True)
             col_b1, col_b2 = st.columns(2)
             
-            if col_b1.button("SALVAR PRODUTO", use_container_width=True, type="primary"):
-                nome_up = clean_text(nome)
-                if nome_up:
-                    if session.query(Estoque).filter_by(nome_produto=nome_up).first():
-                        st.warning("⚠️ Produto já existe no sistema.")
-                    else:
-                        novo = Estoque(nome_produto=nome_up, 
-                                       quantidade=qtd, 
-                                       preco_custo=format_currency(p_custo),
-                                       preco_venda_un=format_currency(p_venda))
-                        session.add(novo)
-                        session.commit()
-                        st.success(f"✅ {nome_up} cadastrado com sucesso!")
-                        st.rerun()
+            if col_b1.button("SALVAR PRODUTO", width="stretch", type="primary"):
+                try:
+                    nome_up = cadastrar_produto(session, nome, qtd, p_custo, p_venda)
+                except ErroNegocio as e:
+                    st.error(str(e))
                 else:
-                    st.error("O nome do produto é obrigatório.")
+                    avisar(f"✅ {nome_up} cadastrado com sucesso!")
+                    st.rerun()
             
-            if col_b2.button("CANCELAR", use_container_width=True):
+            if col_b2.button("CANCELAR", width="stretch"):
                 st.rerun()
 
     # --- LÓGICA DE ATUALIZAÇÃO POR ID (APENAS ADMIN) ---
@@ -58,23 +51,23 @@ def render_estoque(readonly=False):
                 st.info(f"Editando: **{produto_edit.nome_produto}**")
                 novo_nome = st.text_input("Novo Nome", value=produto_edit.nome_produto)
                 ce1, ce2, ce3 = st.columns(3)
-                nova_qtd = ce1.number_input("Nova Qtd", min_value=0, value=produto_edit.quantidade)
+                nova_qtd = ce1.number_input("Nova Qtd", min_value=min(0, produto_edit.quantidade), value=produto_edit.quantidade)
                 novo_pc = ce2.number_input("Novo Custo", value=parse_currency(produto_edit.preco_custo), format="%.2f")
                 novo_pv = ce3.number_input("Novo Venda", value=parse_currency(produto_edit.preco_venda_un), format="%.2f")
                 
                 st.markdown("<br>", unsafe_allow_html=True)
                 cb1, cb2 = st.columns(2)
                 
-                if cb1.button("CONFIRMAR ALTERAÇÃO", use_container_width=True, type="primary"):
-                    produto_edit.nome_produto = clean_text(novo_nome)
-                    produto_edit.quantidade = nova_qtd
-                    produto_edit.preco_custo = format_currency(novo_pc)
-                    produto_edit.preco_venda_un = format_currency(novo_pv)
-                    session.commit()
-                    st.success("Alterações salvas no banco de dados!")
-                    st.rerun()
+                if cb1.button("CONFIRMAR ALTERAÇÃO", width="stretch", type="primary"):
+                    try:
+                        atualizar_produto(session, produto_edit, novo_nome, nova_qtd, novo_pc, novo_pv)
+                    except ErroNegocio as e:
+                        st.error(str(e))
+                    else:
+                        avisar("✅ Alterações salvas no banco de dados!")
+                        st.rerun()
                     
-                if cb2.button("VOLTAR / CANCELAR", use_container_width=True):
+                if cb2.button("VOLTAR / CANCELAR", width="stretch"):
                     st.rerun()
             else:
                 st.warning("⚠️ Insira um ID válido para carregar os dados do Supabase.")
@@ -91,22 +84,23 @@ def render_estoque(readonly=False):
                           columns=['ID', 'PRODUTO', 'QTD', 'CUSTO UN.', 'VENDA UN.'])
         
         # Campo de busca em tempo real
-        busca = st.text_input("Buscar produto...", placeholder="Digite o nome para filtrar...").upper()
+        busca = clean_text(st.text_input("Buscar produto...", placeholder="Digite o nome para filtrar..."))
         if busca:
-            df = df[df['PRODUTO'].str.contains(busca)]
+            df = df[df['PRODUTO'].str.contains(busca, regex=False)]
 
         # Exibição da tabela estilizada
-        if not readonly:
-            st.dataframe(df, use_container_width=True, hide_index=True)
-        else:
-            st.dataframe(df[['ID', 'PRODUTO', 'QTD','VENDA UN.']], use_container_width=True, hide_index=True)
+        # O custo sai do DataFrame para também não ir no CSV do visitante
+        if readonly:
+            df = df.drop(columns=['CUSTO UN.'])
+        st.dataframe(df, width="stretch", hide_index=True)
         
         # Métricas de resumo (Cálculo em tempo real do banco)
         total_inv = sum(i.quantidade * parse_currency(i.preco_custo) for i in dados)
         
         col_m1, col_m2 = st.columns(2)
         with col_m1:
-            st.metric("Total Investido (Custo)", format_currency(total_inv))
+            if not readonly:
+                st.metric("Total Investido (Custo)", format_currency(total_inv))
         with col_m2:
             # Botão de exportação disponível para todos os níveis de acesso
             csv = df.to_csv(index=False).encode('utf-8')
@@ -115,7 +109,7 @@ def render_estoque(readonly=False):
                 data=csv,
                 file_name='estoque_edson_portoes.csv',
                 mime='text/csv',
-                use_container_width=True
+                width="stretch"
             )
     else:
         st.info("O estoque está vazio no momento.")

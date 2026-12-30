@@ -1,55 +1,113 @@
-# Edson Portões - Sistema Inteligente de Gestão (Versão Cloud)
+# Edson Portões: Sistema de Gestão
 
-Este projeto foi desenvolvido para resolver um problema real de gestão na oficina familiar **Edson Portões**. O foco foi transformar processos manuais em uma plataforma digital intuitiva, integrando controle de inventário, fluxo de vendas e análise de dados financeiros em tempo real.
+[![Testes](https://github.com/Edy-py/Gerenciamento_edsonPortoes/actions/workflows/testes.yml/badge.svg)](https://github.com/Edy-py/Gerenciamento_edsonPortoes/actions/workflows/testes.yml)
 
----
+Sistema web de estoque e vendas usado no dia a dia da **Edson Portões**, uma oficina familiar de fabricação, instalação e manutenção de portões. Ele substituiu o controle manual: a venda baixa o estoque, calcula o lucro e fica registrada no histórico em uma única operação.
 
-## 🚀 Novidades da Versão 2.0 (Portfólio Full-Stack)
-Recentemente, o sistema foi migrado de uma arquitetura local para uma infraestrutura **Cloud**, trazendo:
-* **Banco de Dados em Nuvem:** Migração de SQLite para **PostgreSQL (Supabase)**, garantindo persistência global de dados.
-* **Segurança Robusta:** Implementação de autenticação com **Hashing de Senhas (Bcrypt)** e controle de acesso baseado em funções (Admin vs. Viewer).
-* **Infraestrutura Segura:** Gerenciamento de credenciais sensíveis via **Streamlit Secrets**.
+![Painel com indicadores e níveis de estoque](midia/capturas/visualizacao.png)
 
----
+<details>
+<summary><b>Ver as telas de estoque e vendas</b></summary>
 
-## Stack Tecnológica
+![Tela de estoque](midia/capturas/estoque.png)
+![Tela de vendas](midia/capturas/vendas.png)
 
-Para este projeto, escolhi tecnologias que priorizam a robustez dos dados e a escalabilidade:
+</details>
 
-* **Linguagem:** Python 3.14+
-* **Interface (UI/UX):** [Streamlit](https://streamlit.io/) - Foco em usabilidade e design responsivo.
-* **Banco de Dados:** [PostgreSQL](https://www.postgresql.org/) hospedado no [Supabase](https://supabase.com/).
-* **ORM:** [SQLAlchemy](https://www.sqlalchemy.org/) - Para garantir a integridade dos dados e facilitar a manutenção.
-* **Segurança:** [Bcrypt](https://pypi.org/project/bcrypt/) - Criptografia de senhas para proteção de contas.
-* **Análise de Dados:** [Pandas](https://pandas.pydata.org/) & [Plotly](https://plotly.com/) - Processamento e visualização de métricas financeiras.
+*As capturas usam dados fictícios.*
 
----
+## Funcionalidades
 
-## 🛠️ Desafios Técnicos Superados
+| Módulo | O que faz |
+|---|---|
+| **Visualização** | Total de vendas, lucro acumulado, produto mais vendido (geral e do mês), alerta de reposição e gráfico de níveis de estoque |
+| **Estoque** | Cadastro e edição de produtos, busca, total investido e exportação em CSV |
+| **Vendas** | Carrinho com vários itens, preço ajustável, histórico com filtro por período, estorno e exportação em CSV |
+| **Acesso** | Login com dois perfis: administrador e visitante (somente leitura, sem custos nem lucro) |
 
-* **Persistência Full-Cloud:** Configuração de conexão segura entre Streamlit Cloud e Supabase, superando desafios de protocolo IPv6 e bloqueios de porta de rede.
-* **Resiliência de Conexão:** Implementação de **Connection Pooling (PgBouncer)** via porta 6543, otimizando o tráfego de dados e evitando quedas de sessão em ambientes serverless.
-* **Arquitetura de Segurança:** Criação de uma camada de autenticação que injeta CSS customizado para ocultar funcionalidades de escrita (Admin) para usuários comuns, garantindo a integridade do banco.
-* **Gerenciamento de Estado:** Uso de `st.session_state` para um carrinho de compras persistente e sincronização imediata de transações financeiras (Venda -> Baixa no Estoque -> Cálculo de Lucro).
+## Tecnologias
 
----
+- **Python** e **Streamlit** na interface
+- **PostgreSQL (Supabase)** em produção e **SQLite** em desenvolvimento
+- **SQLAlchemy** com **psycopg 3** no acesso a dados
+- **Pandas** e **Plotly** na análise e nos gráficos
+- **bcrypt** nas senhas
+- **pytest** e **GitHub Actions** nos testes
 
-## 📋 Módulos do Sistema
+## Rodar no seu computador
 
-1.  **📊 Visualização:** Visão estratégica com gráficos de pizza para distribuição de lucro e barras para níveis críticos de estoque.
-2.  **📦 Estoque Centralizado:** CRUD completo com lógica de padronização de texto e formatação monetária automática.
-3.  **💰 Ponto de Venda (PDV):** Carrinho de compras dinâmico com estorno automático e geração de histórico para auditoria.
+Requer Python 3.11 ou mais recente. Não precisa de conta no Supabase.
 
----
+```bash
+git clone https://github.com/Edy-py/Gerenciamento_edsonPortoes.git
+cd Gerenciamento_edsonPortoes
+python -m venv venv
+venv\Scripts\activate          # Linux/macOS: source venv/bin/activate
+pip install -r requirements.txt
+python scripts/dev.py
+```
 
-## 🔗 Acesso e Contato
+O comando cria um banco local com dados fictícios. Entre com `admin` / `admin` ou `visitante` / `visitante`. Essas contas só existem no modo de desenvolvimento.
 
-- **Link do App:** [Edson Portões - Gestão](https://gerenciamentoedsonportoes.streamlit.app/))
-- **Acesso como Visitante:** usuário -> `visitante` senha -> `visitante123`
-- **Autor:** Edílson Alves da Silva (Edy)
-- **LinkedIn:** [edy-py](https://www.linkedin.com/in/edy-py)
-- **Instagram:** [@edy-py](https://www.instagram.com/edy_python/)
-- **Formação:** *Estudante de Ciência da Computação - Universidade Federal de Catalão (UFCAT)*
+> **Atenção:** `streamlit run main.py` usa o banco configurado em `.streamlit/secrets.toml`, que pode ser o de produção. Para testar, use sempre `python scripts/dev.py`.
 
----
-> *Nota: Este repositório é um exemplo prático de como utilizo a tecnologia para gerar valor direto e automação em negócios reais.*
+### Testes
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+Os testes cobrem as regras de venda e estorno, a autenticação, a separação entre ambientes e o uso do app do login à venda. Eles rodam somente em SQLite.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    main[main.py] --> auth[auth.py]
+    main --> telas[visualizacao.py<br/>estoque.py<br/>vendas.py]
+    telas --> servicos[servicos.py<br/>regras de negócio]
+    telas --> database[database.py]
+    servicos --> modelos[modelos.py]
+    database --> modelos
+    database -->|produção| pg[(PostgreSQL<br/>Supabase)]
+    database -->|APP_ENV=dev| lite[(SQLite)]
+```
+
+```text
+main.py            Entrada do app, identidade visual e navegação
+auth.py            Login e perfis de acesso
+config.py          Ambiente, leitura dos Secrets e fuso horário da loja
+database.py        Conexão com o banco
+modelos.py         Tabelas
+servicos.py        Regras de estoque, venda e estorno
+estoque.py, vendas.py, visualizacao.py   Telas
+utils.py           Moeda, texto e avisos
+alterar_senhas.ps1 Troca de senhas no Windows
+scripts/           Ambiente de desenvolvimento e geração de usuários
+tests/             Testes automatizados
+```
+
+## Decisões técnicas
+
+- **Venda atômica:** itens da venda e baixa no estoque são gravados na mesma transação. Se algo falha, nada é salvo.
+- **Vendas simultâneas:** as linhas do estoque são travadas com `SELECT ... FOR UPDATE`, para que duas vendas ao mesmo tempo não percam uma baixa.
+- **Pooler do Supabase:** no modo transação (porta 6543), a conexão real muda entre transações. Por isso os prepared statements automáticos do psycopg 3 ficam desativados.
+- **Desenvolvimento isolado:** com `APP_ENV=dev`, o app ignora os Secrets e recusa qualquer banco que não seja SQLite.
+- **Fuso horário:** o servidor usa UTC. As datas são calculadas no horário de Brasília, para que vendas feitas à noite não caiam no dia seguinte.
+
+## Publicação
+
+1. Defina as senhas. Somente os hashes são salvos, em arquivos ignorados pelo Git:
+   - **Windows:** `powershell -ExecutionPolicy Bypass -File .\alterar_senhas.ps1`
+   - **Linux/macOS:** `python scripts/gerar_usuarios.py`
+2. No Streamlit Cloud, abra **Settings > Secrets**, preencha o `[database]` conforme [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example) e cole abaixo o conteúdo de `segredos/secrets_streamlit.txt`.
+3. Publique o app apontando para `main.py`.
+
+Sem usuários ou banco configurados, o app bloqueia o acesso em vez de usar valores padrão.
+
+## Autor
+
+**Edílson Alves da Silva (Edy)**, estudante de Ciência da Computação na Universidade Federal de Catalão (UFCAT)
+
+[LinkedIn](https://www.linkedin.com/in/edy-py) · [Instagram](https://www.instagram.com/edy_python/) · [App em produção](https://gerenciamentoedsonportoes.streamlit.app/) (acesso restrito)

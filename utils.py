@@ -34,6 +34,10 @@ def clean_text(text):
     except Exception:
         return text.upper().strip()
 
-def get_role_color(role):
-    """Helper visual para indicar o nível de acesso no sistema"""
-    return "blue" if role == "admin" else "gray"
+def avisar(mensagem):
+    """Guarda um aviso para depois do st.rerun(), que apagaria um st.success comum."""
+    st.session_state.setdefault("avisos", []).append(mensagem)
+
+def mostrar_avisos():
+    for mensagem in st.session_state.pop("avisos", []):
+        st.toast(mensagem)
