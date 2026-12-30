@@ -66,12 +66,12 @@ def atualizar_produto(session, produto, nome, quantidade, custo, venda):
 
 
 def verificar_estoque(produto, disponivel, solicitado):
-    """Política para vendas acima do estoque registrado.
-
-    Para bloquear a venda, lance ErroNegocio("mensagem"). Não fazer nada permite a
-    venda e deixa o estoque negativo, que é o comportamento atual da loja.
-    """
-    return None
+    """Recusa vendas acima do estoque registrado."""
+    if solicitado > disponivel:
+        raise ErroNegocio(
+            f"⚠️ Estoque insuficiente de {produto}: "
+            f"disponível {max(0, disponivel)}, solicitado {solicitado}."
+        )
 
 
 def registrar_venda(session, itens):

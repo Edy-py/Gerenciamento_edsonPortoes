@@ -73,11 +73,48 @@ def test_edicao_abre_com_estoque_negativo_e_busca_aceita_simbolos(banco):
     assert campo(at.number_input, "Nova Qtd").value == -1
 
 
+def test_carrinho_recusa_quantidade_acima_do_estoque(banco):
+    at = entrar("admin", "admin")
+    campo(at.number_input, "Qtd (Estoque: 5)").set_value(3).run()
+    campo(at.button, "➕ Adicionar").click().run()
+    campo(at.button, "➕ Adicionar").click().run()
+    assert not at.exception
+    assert [i["qtd"] for i in at.session_state.carrinho] == [3]
+    assert any("disponível 5, solicitado 6" in e.value for e in at.error)
+
+    campo(at.selectbox, "Selecione").select("NEGATIVO").run()
+    campo(at.button, "➕ Adicionar").click().run()
+    assert len(at.session_state.carrinho) == 1
+    assert any("disponível 0, solicitado 1" in e.value for e in at.error)
+
+
+def test_finalizar_recusa_se_o_estoque_acabou_depois_do_carrinho(banco):
+    at = entrar("admin", "admin")
+    campo(at.button, "➕ Adicionar").click().run()
+    banco.get(Estoque, 1).quantidade = 0
+    banco.commit()
+    campo(at.button, "✅ Finalizar").click().run()
+    assert not at.exception
+    assert any("Estoque insuficiente" in e.value for e in at.error)
+    assert len(at.session_state.carrinho) == 1
+    banco.expire_all()
+    assert banco.query(Vendas).count() == 2
+    assert banco.get(Estoque, 1).quantidade == 0
+
+
+def test_alerta_de_reposicao_resume_e_lista(banco):
+    at = entrar("admin", "admin")
+    alerta = campo(at.expander, "⚠️ REPOR ESTOQUE")
+    assert "1 produto(s) | 1 sem estoque | 0 com 1 unidade" in alerta.label
+    assert list(alerta.dataframe[0].value["PRODUTO"]) == ["NEGATIVO"]
+
+
 def test_visitante_nao_ve_custo_lucro_nem_acoes(banco):
     at = entrar("visitante", "visitante")
     colunas = {c for tabela in at.dataframe for c in tabela.value.columns}
-    assert "PRODUTO" in colunas and "Valor Total" in colunas
-    assert not colunas & {"CUSTO UN.", "Lucro"}
+    assert [t.label for t in at.tabs] == ["Visualização", "Estoque"]
+    assert "PRODUTO" in colunas
+    assert not colunas & {"CUSTO UN.", "Lucro", "Valor Total"}
     assert not any("Investido" in m.label or "Lucro" in m.label for m in at.metric)
     assert [b.label for b in at.button] == ["🚪 Sair"]
 

@@ -43,6 +43,14 @@ def test_venda_recusada_nao_grava_nada(session, monkeypatch):
     assert estoque(session) == estoque(session, "CONTROLE") == 5
 
 
+def test_venda_acima_do_estoque_e_recusada(session):
+    with pytest.raises(ErroNegocio, match="disponível 5, solicitado 6"):
+        registrar_venda(session, [item(3), item(3)])
+    assert (session.query(Vendas).count(), estoque(session)) == (0, 5)
+    registrar_venda(session, [item(5)])
+    assert estoque(session) == 0
+
+
 def test_carrinho_vazio(session):
     with pytest.raises(ErroNegocio):
         registrar_venda(session, [])

@@ -6,15 +6,28 @@ from config import hoje_na_loja
 from database import get_session, Estoque, Vendas
 from utils import format_currency
 
+def render_alerta_reposicao(estoque):
+    """Resumo em uma linha; a lista completa só aparece ao abrir."""
+    criticos = sorted((i for i in estoque if i.quantidade <= 1),
+                      key=lambda i: (i.quantidade, i.nome_produto))
+    if not criticos:
+        return
+
+    zerados = sum(i.quantidade <= 0 for i in criticos)
+    titulo = (f"⚠️ REPOR ESTOQUE: {len(criticos)} produto(s) | "
+              f"{zerados} sem estoque | {len(criticos) - zerados} com 1 unidade")
+    with st.expander(titulo, expanded=False):
+        df = pd.DataFrame([(i.nome_produto, i.quantidade,
+                            "🔴 Sem estoque" if i.quantidade <= 0 else "🟠 Última unidade")
+                           for i in criticos], columns=['PRODUTO', 'QTD', 'SITUAÇÃO'])
+        st.dataframe(df, width="stretch", hide_index=True)
+
 def render_dashboard(readonly=False):
     session = get_session()
     
     # Alertas de Reposição
     estoque = session.query(Estoque).all()
-    itens_criticos = [i.nome_produto for i in estoque if i.quantidade <= 1]
-    
-    if itens_criticos:
-        st.error(f"⚠️ **REPOR ESTOQUE:** {', '.join(itens_criticos)}")
+    render_alerta_reposicao(estoque)
 
     col1, col2, col3, col4 = st.columns(4)
     

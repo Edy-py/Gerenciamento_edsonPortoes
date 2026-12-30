@@ -20,10 +20,10 @@ Sistema web de estoque e vendas usado no dia a dia da **Edson Portões**, uma of
 
 | Módulo | O que faz |
 |---|---|
-| **Visualização** | Total de vendas, lucro acumulado, produto mais vendido (geral e do mês), alerta de reposição e gráfico de níveis de estoque |
+| **Visualização** | Total de vendas, lucro acumulado, produto mais vendido (geral e do mês), lista de reposição e gráfico de níveis de estoque |
 | **Estoque** | Cadastro e edição de produtos, busca, total investido e exportação em CSV |
 | **Vendas** | Carrinho com vários itens, preço ajustável, histórico com filtro por período, estorno e exportação em CSV |
-| **Acesso** | Login com dois perfis: administrador e visitante (somente leitura, sem custos nem lucro) |
+| **Acesso** | Login com dois perfis: administrador e visitante (somente leitura, sem vendas, custos ou lucro) |
 
 ## Tecnologias
 
@@ -91,6 +91,7 @@ tests/             Testes automatizados
 ## Decisões técnicas
 
 - **Venda atômica:** itens da venda e baixa no estoque são gravados na mesma transação. Se algo falha, nada é salvo.
+- **Sem venda acima do estoque:** a quantidade é conferida ao montar o carrinho e de novo ao finalizar, já com o estoque travado.
 - **Vendas simultâneas:** as linhas do estoque são travadas com `SELECT ... FOR UPDATE`, para que duas vendas ao mesmo tempo não percam uma baixa.
 - **Pooler do Supabase:** no modo transação (porta 6543), a conexão real muda entre transações. Por isso os prepared statements automáticos do psycopg 3 ficam desativados.
 - **Desenvolvimento isolado:** com `APP_ENV=dev`, o app ignora os Secrets e recusa qualquer banco que não seja SQLite.

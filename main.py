@@ -120,7 +120,9 @@ if login():
     # Passamos o parâmetro readonly para os módulos baseado no cargo (role) do usuário
     is_readonly = (st.session_state.role != "admin")
     
-    tabs = st.tabs(["Visualização", "Estoque", "Vendas"])
+    # O visitante não acessa vendas: a aba nem é criada, então nada é consultado
+    nomes_abas = ["Visualização", "Estoque"] + ([] if is_readonly else ["Vendas"])
+    tabs = st.tabs(nomes_abas)
 
     with tabs[0]:
         render_dashboard(readonly=is_readonly)
@@ -128,5 +130,6 @@ if login():
     with tabs[1]:
         render_estoque(readonly=is_readonly)
 
-    with tabs[2]:
-        render_vendas(readonly=is_readonly)
+    if not is_readonly:
+        with tabs[2]:
+            render_vendas()

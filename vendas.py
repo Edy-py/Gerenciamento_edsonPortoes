@@ -3,7 +3,7 @@ import streamlit as st
 import pandas as pd
 from database import get_session, Estoque, Vendas
 from config import hoje_na_loja
-from servicos import ErroNegocio, estornar_venda, registrar_venda
+from servicos import ErroNegocio, estornar_venda, registrar_venda, verificar_estoque
 from utils import avisar, format_currency, parse_currency
 
 def render_vendas(readonly=False):
@@ -38,14 +38,20 @@ def render_vendas(readonly=False):
                         preco_v_final = st.number_input("Preço Unitário (R$)", value=p_sugerido, format="%.2f")
 
                     if st.button("➕ Adicionar ao Carrinho", width="stretch", type="primary"):
-                        st.session_state.carrinho.append({
-                            "produto": prod_sel,
-                            "qtd": qtd,
-                            "preco": preco_v_final,
-                            "subtotal": qtd * preco_v_final,
-                            "custo_un": parse_currency(obj_p.preco_custo)
-                        })
-                        st.rerun()
+                        no_carrinho = sum(i["qtd"] for i in st.session_state.carrinho if i["produto"] == prod_sel)
+                        try:
+                            verificar_estoque(prod_sel, obj_p.quantidade, no_carrinho + qtd)
+                        except ErroNegocio as e:
+                            st.error(str(e))
+                        else:
+                            st.session_state.carrinho.append({
+                                "produto": prod_sel,
+                                "qtd": qtd,
+                                "preco": preco_v_final,
+                                "subtotal": qtd * preco_v_final,
+                                "custo_un": parse_currency(obj_p.preco_custo)
+                            })
+                            st.rerun()
             else:
                 st.warning("⚠️ O estoque está vazio. Cadastre produtos antes de vender.")
     else:
